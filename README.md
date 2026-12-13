@@ -1,135 +1,33 @@
 # Falcon Operator
 
-Trading platform orchestration and control center for a distributed Raspberry Pi cluster.
+Canary exporter for the split Falcon services. The pre-split application
+was retired per issue #2 — see [docs/RETIREMENT.md](docs/RETIREMENT.md).
 
-## Core Tenets
+## What lives here
 
-1. **Research Strategies** - Find and analyze trading strategies
-2. **Backtest Strategies** - Validate against historical data
-3. **Paper Trade Intraday** - Test with simulated trades
-4. **Improve Incrementally** - Continuously refine the process
+- `exporter/falcon_canary_exporter.py` — stdlib-only Prometheus exporter.
+  Probes `FALCON_CANARY_TARGET` (default `http://falcon-trader:5000`),
+  verifies TLS when the target is https, and exposes
+  `falcon_sentinel_pass{name}`, `falcon_position_stale{symbol}`,
+  `falcon_probe_up`, `falcon_probe_shape_ok` on port 9101.
+- `quadlet/falcon-canary-exporter.container` — Quadlet unit that runs the
+  exporter in a container. Install instructions are in its header comment.
+- `tests/test_falcon_canary_exporter.py` — unit tests (stdlib `unittest`,
+  no third-party dependencies).
 
-See [docs/WORKFLOW.md](docs/WORKFLOW.md) for detailed workflow documentation.
+## Run tests
 
-## Architecture
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                         FALCON TRADING PLATFORM                         │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│  ┌──────────────────┐  ┌──────────────────┐  ┌──────────────────┐      │
-│  │  falcon-control  │  │    falcon-db     │  │  falcon-compute  │      │
-│  │    (this Pi)     │  │  192.168.1.106   │  │  192.168.1.162   │      │
-│  │                  │  │                  │  │                  │      │
-│  │  • Orchestration │  │  • PostgreSQL    │  │  • Dashboard     │      │
-│  │  • Code storage  │  │  • trading db    │  │  • Screener      │      │
-│  │  • Backups       │  │  • finviz db     │  │  • Orchestrator  │      │
-│  │  • 235GB NVMe    │  │  • 28GB SD       │  │  • Stop-loss     │      │
-│  │                  │  │                  │  │  • nginx proxy   │      │
-│  └──────────────────┘  └──────────────────┘  └──────────────────┘      │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
+```sh
+python3 -m unittest discover -s tests -v
 ```
 
-## Hosts
+## History
 
-| Alias | Hostname | IP | User | Role | Storage |
-|-------|----------|-----|------|------|---------|
-| falcon-control | raspberrypi | localhost | davdunc | Orchestration | 235GB NVMe (208GB free) |
-| falcon-db | tiro-ai-hat | 192.168.1.106 | davdunc | Database | 117GB SD (99GB free) |
-| falcon-compute | raspberrypi | 192.168.1.162 | ospartners | Compute/Web | 28GB SD (9.5GB free) |
+The vendored pre-split app (`apps/falcon`, `deploy`, `inventory`,
+`scripts`) was deleted in the `chore/retire-vendored-app` branch.
+Last state is preserved in git history at commit `13745e8` and the
+`vendored-falcon-final` tag; retrieve any file with
+`git show vendored-falcon-final:<path>`.
 
-## Running Services
-
-### falcon-compute (192.168.1.162)
-
-| Service | Script | Port | Description |
-|---------|--------|------|-------------|
-| Dashboard | `dashboard_server.py` | 5000 | Flask web UI |
-| Orchestrator | `run_orchestrator.py` | - | Trade orchestration |
-| Strategy Orchestrator | `strategy_orchestrator.py` | - | Strategy management (runs as `falcon` user) |
-| AI Screener | `ai_stock_screener.py` | - | Stock screening |
-| Stop-Loss Monitor | `stop_loss_monitor.py` | - | Position monitoring |
-| nginx | - | 80/443 | Reverse proxy to Flask |
-
-### falcon-db (192.168.1.106)
-
-| Service | Port | Description |
-|---------|------|-------------|
-| PostgreSQL | 5432 | Database server |
-
-## Databases
-
-### trading (PostgreSQL)
-Main trading database. Owner: `davdunc`, access granted to `falcon` user.
-
-### finviz (PostgreSQL)
-Stock screening data with tables:
-- `filings` - SEC filings
-- `news` - News articles
-- `outcomes` - Trade outcomes
-- `picks` - Stock picks
-- `scans` - Screening results
-
-## Directory Structure
-
-```
-falcon-operator/
-├── README.md
-├── inventory/
-│   └── hosts.yaml           # Host definitions
-├── apps/
-│   └── falcon/              # Main trading application (synced)
-│       ├── dashboard_server.py
-│       ├── ai_stock_screener.py
-│       ├── run_orchestrator.py
-│       ├── stop_loss_monitor.py
-│       ├── strategies/      # Trading strategies
-│       ├── orchestrator/    # Orchestration modules
-│       └── ...
-├── deploy/
-│   └── sync.sh              # Deploy changes to compute node
-├── backups/                 # Database backups
-├── logs/                    # Aggregated logs
-├── docs/                    # Documentation
-└── scripts/
-    └── discover.sh          # Discovery script
-```
-
-## Quick Start
-
-### Sync code to compute node
-```bash
-./deploy/sync.sh
-```
-
-### View running services
-```bash
-ssh ospartners@192.168.1.162 "ps aux | grep python"
-```
-
-### Check dashboard
-```bash
-curl http://192.168.1.162/health
-```
-
-### Access web UI
-Open: http://192.168.1.162 or https://192.168.1.162
-
-## GitHub Repository
-
-- **URL**: https://github.com/davdunc/falcon
-- **Branch**: development
-- **Status**: Has uncommitted changes
-
-## Trading Strategies
-
-Located in `apps/falcon/strategies/`:
-- `one_candle_strategy.py` - One candle momentum
-- `momentum_breakout_strategy.py` - Breakout detection
-- `bollinger_mean_reversion_strategy.py` - Mean reversion
-- `rsi_strategy.py` - RSI-based
-- `macd_momentum_strategy.py` - MACD crossover
-- `moving_average_crossover_strategy.py` - MA crossover
-- `hybrid_multi_indicator_strategy.py` - Multi-indicator
+Successor services live in `falcon-gateway`, `falcon-trader`, and
+`falcon-core` (TradingAsBuddies org).
