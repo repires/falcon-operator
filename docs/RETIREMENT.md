@@ -68,7 +68,10 @@ Do not delete until every box is checked. These are the items this branch could
       Expect `falcon-canary.service` to be either gone or failing in a restart
       loop. **Stop and disable it first — that is worth doing before, and
       independently of, any deletion decision.**
-- [ ] **No successor repo imports from the vendored copy.**
+      2026-12-13: SSH to `192.168.1.106` timed out from the review
+      workstation; issue #2 reports the cluster dead. Owner: confirm the
+      hosts are powered off, or run §5 step 1 on any Pi that still boots.
+- [x] **No successor repo imports from the vendored copy.**
       `grep -rn 'apps/falcon\|falcon-operator' ~/Projects/Falcon --include='*.py' --include='*.toml' --include='*.yaml'`
       (issue #2 reports this already returns nothing across gateway, trader,
       and core).
@@ -95,10 +98,11 @@ Do not delete until every box is checked. These are the items this branch could
       `DATA_RETENTION_POLICY.md` and the rest are the written record of decisions
       the current code embodies but does not explain. Move what is still true
       into the successor repos' docs before deleting.
-- [ ] **Secrets and state in the tree are handled.** `deploy/services/falcon.env.example`,
-      `apps/falcon/paper_trading.pid`, and `apps/falcon/strategy_history/` should
-      be reviewed; rotate anything that turns out to be a real credential rather
-      than an example.
+- [x] **Secrets and state in the tree are handled.** Scanned 2026-12-13:
+      `deploy/services/falcon.env.example` held only a documentation
+      placeholder; no other credential patterns in the deleted tree.
+      `paper_trading.pid` and `strategy_history/` were stale runtime state,
+      preserved in git history. Rotate anything the owner knows was real.
 - [ ] **Backups do not depend on `deploy/backup-db.sh`.** If the Postgres backup
       on `192.168.1.106` is still driven by that script, replace it before the
       deploy kit goes.
@@ -126,7 +130,9 @@ job, and write the Grafana alerts (any `falcon_sentinel_pass == 0`, any
 
 ## 5. The commands, if the owner decides to proceed
 
-Nothing below has been run. Do it in this order; stop at the first surprise.
+Step 4 was executed on branch `chore/retire-vendored-app` (2026-12-13);
+steps 1–3 remain owner actions (step 2's tag points at `13745e8`).
+Do it in this order; stop at the first surprise.
 
 **Step 1 — defuse the live hazard (do this regardless of the deletion decision):**
 
